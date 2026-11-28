@@ -87,7 +87,9 @@ The synthetic planner does not need a key. `GET /get_events?city=Boston`
 returns provider JSON. Blank cities return 400, missing keys return 503, and
 provider request failures or invalid JSON objects return 502.
 
-The internal `normalize_ticketmaster_event` helper converts a provider event to
+The internal `fetch_ticketmaster_events` function returns a list of candidates.
+It reads `_embedded.events` from the search payload and normalizes each event.
+The `normalize_ticketmaster_event` helper converts one provider event to
 an `ActivityCandidate`, preserving its event-local timezone and optional listed
 USD price. It rejects missing schedule details and dates/times marked TBD or TBA.
 Candidates have no assumed duration and are not yet connected to the planner
