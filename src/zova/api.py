@@ -9,7 +9,7 @@ import httpx
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Query
 
-from zova.clients.ticketmaster import fetch_ticketmaster_events
+from zova.clients.ticketmaster import fetch_ticketmaster_payload
 from zova.models import Activity, ItineraryResponse, TravelerProfile
 from zova.planner import build_itinerary
 
@@ -47,7 +47,7 @@ async def get_ticketmaster_events(
     start_date: date | None = None,
     end_date: date | None = None,
 ) -> dict:
-    
+
     city = city.strip()
 
     if not city:
@@ -70,16 +70,12 @@ async def get_ticketmaster_events(
             "start_date": start_date,
             "end_date": end_date,
             "keyword": keyword,
-            "api_key": api_key
+            "api_key": api_key,
         }
-        results = await fetch_ticketmaster_events(
+        results = await fetch_ticketmaster_payload(
             city,
             **{name: value for name, value in filters.items() if value is not None},
         )
-
-        # Local development diagnostic: inspect the first provider event.
-        events = results.get("_embedded", {}).get("events", [])
-        first_event = events[:1]
 
         return results
     except httpx.HTTPError:
