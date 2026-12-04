@@ -31,6 +31,22 @@ Zova is an AI travel assistant project. Its product goals and MVP specifications
 - Fail safely when provider data is incomplete or invalid. Never fabricate bookings, verified prices, routes, or reservations.
 - Do not introduce dependencies or abstractions without a concrete current need.
 
+When implementing features in Zova, distinguish between mechanical implementation and substantive engineering decisions.
+
+You may automate API integration boilerplate, data extraction, type conversions, documentation updates, and repetitive tests.
+
+However, do not independently decide core architecture, business logic, planning algorithms, or important error-handling policies.
+
+When implementing an external API integration:
+
+- Show me a representative raw API response.
+- Explain the mapping between the external response and our internal model.
+- Identify assumptions, edge cases, and engineering decisions.
+- Keep implementations readable and avoid unnecessary abstractions or clever Python idioms.
+- Explain any non-obvious behavior.
+
+My goal is to develop my independent engineering ability while using AI to accelerate mechanical work, not to maximize the amount of generated code.
+
 ## Security and privacy
 
 - No real user data or credentials in fixtures, code, logs, tests, commits, or screenshots.

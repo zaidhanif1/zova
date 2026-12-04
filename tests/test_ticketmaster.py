@@ -7,7 +7,12 @@ import httpx
 import pytest
 
 from zova.api import app
-from zova.clients.ticketmaster import TICKETMASTER_URL, fetch_ticketmaster_events
+from zova.clients.ticketmaster import (
+    TICKETMASTER_URL,
+    fetch_ticketmaster_events,
+    fetch_ticketmaster_payload,
+    normalize_ticketmaster_payload,
+)
 
 
 def test_client_requests_events():
@@ -16,7 +21,7 @@ def test_client_requests_events():
     with patch("zova.clients.ticketmaster.httpx.AsyncClient") as factory:
         client = factory.return_value.__aenter__.return_value
         client.get = AsyncMock(return_value=response)
-        assert asyncio.run(fetch_ticketmaster_events("Boston", api_key="fixture-key")) == payload
+        assert asyncio.run(fetch_ticketmaster_payload("Boston", api_key="fixture-key")) == payload
         factory.assert_called_once_with(timeout=10.0)
         client.get.assert_awaited_once_with(
             TICKETMASTER_URL, params={"apikey": "fixture-key", "city": "Boston"}
@@ -37,7 +42,7 @@ def test_client_propagates_failures(failure):
         if failure == "timeout":
             client.get.side_effect = httpx.ReadTimeout("Synthetic timeout")
         with pytest.raises(httpx.HTTPError if failure in ("timeout", "http") else ValueError):
-            asyncio.run(fetch_ticketmaster_events("Boston", api_key="fixture-key"))
+            asyncio.run(fetch_ticketmaster_payload("Boston", api_key="fixture-key"))
 
 
 def get_events(params):
@@ -53,12 +58,12 @@ def get_events(params):
 def test_route_calls_client(monkeypatch):
     monkeypatch.setenv("TICKETMASTER_API_KEY", " fixture-key ")
     payload = {"_embedded": {"events": []}}
-    with patch("zova.api.fetch_ticketmaster_events", new_callable=AsyncMock) as fetch:
+    with patch("zova.api.fetch_ticketmaster_payload", new_callable=AsyncMock) as fetch:
         fetch.return_value = payload
         response = get_events({"city": " Boston "})
         assert response.status_code == 200
         assert response.json() == payload
-        fetch.assert_awaited_once_with("Boston", api_key="fixture-key", keyword=None)
+        fetch.assert_awaited_once_with("Boston", api_key="fixture-key")
 
 
 @pytest.mark.parametrize(
@@ -71,7 +76,7 @@ def test_route_calls_client(monkeypatch):
 )
 def test_route_rejects_invalid_requests(monkeypatch, params, key, status):
     monkeypatch.setenv("TICKETMASTER_API_KEY", key)
-    with patch("zova.api.fetch_ticketmaster_events", new_callable=AsyncMock) as fetch:
+    with patch("zova.api.fetch_ticketmaster_payload", new_callable=AsyncMock) as fetch:
         assert get_events(params).status_code == status
         fetch.assert_not_awaited()
 
@@ -81,7 +86,7 @@ def test_route_rejects_invalid_requests(monkeypatch, params, key, status):
 )
 def test_route_maps_provider_failures(monkeypatch, error):
     monkeypatch.setenv("TICKETMASTER_API_KEY", "fixture-key")
-    with patch("zova.api.fetch_ticketmaster_events", new_callable=AsyncMock) as fetch:
+    with patch("zova.api.fetch_ticketmaster_payload", new_callable=AsyncMock) as fetch:
         fetch.side_effect = error
         response = get_events({"city": "Boston"})
         assert response.status_code == 502
@@ -94,7 +99,7 @@ def test_client_optional_keyword(keyword):
     with patch("zova.clients.ticketmaster.httpx.AsyncClient") as factory:
         client = factory.return_value.__aenter__.return_value
         client.get = AsyncMock(return_value=response)
-        asyncio.run(fetch_ticketmaster_events("Boston", api_key="fixture-key", keyword=keyword))
+        asyncio.run(fetch_ticketmaster_payload("Boston", api_key="fixture-key", keyword=keyword))
         params = {"apikey": "fixture-key", "city": "Boston"}
         if keyword and keyword.strip():
             params["keyword"] = "jazz & blues"
@@ -103,7 +108,7 @@ def test_client_optional_keyword(keyword):
 
 def test_route_forwards_keyword(monkeypatch):
     monkeypatch.setenv("TICKETMASTER_API_KEY", "fixture-key")
-    with patch("zova.api.fetch_ticketmaster_events", new_callable=AsyncMock) as fetch:
+    with patch("zova.api.fetch_ticketmaster_payload", new_callable=AsyncMock) as fetch:
         fetch.return_value = {}
         response = get_events({"city": "Boston", "keyword": "jazz & blues"})
         assert response.status_code == 200
@@ -163,7 +168,7 @@ def test_optional_filters_flow_to_provider(monkeypatch):
     ],
 )
 def test_route_rejects_invalid_numeric_filters(params):
-    with patch("zova.api.fetch_ticketmaster_events", new_callable=AsyncMock) as fetch:
+    with patch("zova.api.fetch_ticketmaster_payload", new_callable=AsyncMock) as fetch:
         assert get_events({"city": "Boston", **params}).status_code == 422
         fetch.assert_not_awaited()
 
@@ -174,7 +179,7 @@ def test_client_omits_blank_location_filters():
         client = factory.return_value.__aenter__.return_value
         client.get = AsyncMock(return_value=response)
         asyncio.run(
-            fetch_ticketmaster_events(
+            fetch_ticketmaster_payload(
                 "Boston", api_key="fixture-key", state_code=" ", country_code="", postal_code="  "
             )
         )
@@ -233,7 +238,7 @@ def test_route_forwards_event_local_dates(monkeypatch, dates, expected_range):
     ],
 )
 def test_route_rejects_invalid_dates(dates):
-    with patch("zova.api.fetch_ticketmaster_events", new_callable=AsyncMock) as fetch:
+    with patch("zova.api.fetch_ticketmaster_payload", new_callable=AsyncMock) as fetch:
         response = get_events({"city": "Boston", **dates})
         assert response.status_code == 422
         fetch.assert_not_awaited()
@@ -306,3 +311,33 @@ def test_normalize_rejects_missing_venue(provider_event):
     provider_event["_embedded"] = None
     with pytest.raises(ValueError, match="missing required"):
         normalize_ticketmaster_event(provider_event)
+
+
+def test_fetch_returns_candidates_in_provider_order(provider_event):
+    second_event = {**provider_event, "id": "second-event"}
+    payload = {"_embedded": {"events": [provider_event, second_event]}}
+    response = httpx.Response(200, json=payload, request=httpx.Request("GET", TICKETMASTER_URL))
+
+    with patch("zova.clients.ticketmaster.httpx.AsyncClient") as factory:
+        client = factory.return_value.__aenter__.return_value
+        client.get = AsyncMock(return_value=response)
+        candidates = asyncio.run(fetch_ticketmaster_events("Boston", api_key="fixture-key"))
+
+    assert [candidate.id for candidate in candidates] == [
+        "ticketmaster:fixture-event",
+        "ticketmaster:second-event",
+    ]
+
+
+@pytest.mark.parametrize("payload", [{}, {"_embedded": {"events": []}}])
+def test_normalize_payload_with_no_events(payload):
+    assert normalize_ticketmaster_payload(payload) == []
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [{"_embedded": []}, {"_embedded": {"events": {}}}, {"_embedded": {"events": [None]}}],
+)
+def test_normalize_rejects_malformed_payload(payload):
+    with pytest.raises(ValueError):
+        normalize_ticketmaster_payload(payload)
