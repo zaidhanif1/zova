@@ -1,6 +1,7 @@
 import subprocess
 import sys
 from decimal import Decimal
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from pydantic import ValidationError
@@ -8,7 +9,8 @@ from pydantic import ValidationError
 from zova.cli import main
 from zova.fixtures import load_demo
 from zova.models import Activity, Itinerary, TimeWindow, TravelerProfile
-from zova.planner import PlanViolation, build_itinerary, overlaps, validate_plan
+from zova.planner import PlanViolation, build_itinerary, overlaps, validate_plan, backtrack
+
 
 
 def profile_with(**changes: object) -> TravelerProfile:
@@ -204,3 +206,46 @@ def test_module_entrypoint():
 def test_invalid_profile_budget():
     with pytest.raises(ValidationError):
         profile_with(budget="-1")
+
+
+
+def make_activity(
+    id: str,
+    cost: str,
+    duration_minutes: int = 60,
+    start_hour: int = 9,
+) -> Activity:
+    start = datetime(2026, 12, 7, start_hour, tzinfo=timezone.utc)
+    end = start + timedelta(minutes=duration_minutes)
+    return Activity(
+        id=id,
+        title=f"Activity {id}",
+        destination="Morgantown, WV",
+        categories=("sightseeing",),
+        cost=Decimal(cost),
+        duration_minutes=duration_minutes,
+        schedule=TimeWindow(start=start, end=end),
+    )
+
+def test_backtrack_function():
+    activities = [
+        make_activity("A", "30"),
+        make_activity("B", "40"),
+        make_activity("C", "20")
+    ]
+
+    budget = Decimal("60")
+    res = []
+
+    backtrack(
+        0,
+        activities,
+        [],
+        res,
+        budget,
+        Decimal("0")
+    )
+
+    for path in res:
+        print([a.id for a in path])
+        
