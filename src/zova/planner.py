@@ -164,3 +164,30 @@ def build_itinerary(profile: TravelerProfile, activities: Sequence[Activity]) ->
     validate_plan(profile, final_plan)
 
     return final_plan
+
+
+
+
+def backtrack(i: int, activities: list[Activity], path: list[Activity], res: list[list[Activity]], budget: int, curr_sum: int) -> list[Activity]:
+    if curr_sum > budget or i == len(activities):
+        return {};
+
+    if curr_sum == budget:
+        res.append(path.copy());
+        return path
+
+    path.append(activities[i])
+    choose = backtrack(i+1, activities, path, res, budget, curr_sum + activities[i].cost)
+    
+    if choose:
+        res.append(choose)
+    
+    path.pop()
+
+    skip = backtrack(i+1, activities, path, res, budget, curr_sum)
+    if skip:
+        res.append(skip)
+
+    return res
+        
+    
