@@ -2,6 +2,7 @@
 
 from collections.abc import Sequence
 from datetime import datetime
+from decimal import Decimal
 
 from zova.models import Activity, Itinerary, TimeWindow, TravelerProfile
 
@@ -167,27 +168,38 @@ def build_itinerary(profile: TravelerProfile, activities: Sequence[Activity]) ->
 
 
 
+class Backtrack:
 
-def backtrack(i: int, activities: list[Activity], path: list[Activity], res: list[list[Activity]], budget: int, curr_sum: int) -> list[Activity]:
-    if curr_sum > budget or i == len(activities):
-        return {};
-
-    if curr_sum == budget:
-        res.append(path.copy());
-        return path
-
-    path.append(activities[i])
-    choose = backtrack(i+1, activities, path, res, budget, curr_sum + activities[i].cost)
+    def __init__(self):
+        self.res = []
     
-    if choose:
-        res.append(choose)
-    
-    path.pop()
+    def find_subsets(self, activities: list[Activity], budget: Decimal) -> list[list[Activity]]:
+        self.res = []  # Reset in case the same instance is reused
+        self._backtrack(0, activities, [], budget, Decimal("0"))
+        return self.res
 
-    skip = backtrack(i+1, activities, path, res, budget, curr_sum)
-    if skip:
-        res.append(skip)
 
-    return res
+    def _backtrack(self, 
+    i: int,
+    activities: list[Activity],
+    path: list[Activity], 
+    budget: Decimal, 
+    curr_sum: Decimal) -> None:
+        if curr_sum > budget:
+            return
+
+
+        if i == len(activities):
+            self.res.append(path.copy())
+            return
+            
+
+        path.append(activities[i])
+        self._backtrack(i+1, activities, path, budget, curr_sum + activities[i].cost)
         
-    
+        path.pop()
+
+        self._backtrack(i+1, activities, path, budget, curr_sum)
+
+            
+        
