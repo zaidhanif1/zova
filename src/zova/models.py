@@ -42,7 +42,7 @@ class Activity(Model):
     currency: Literal["USD"] = "USD"
     duration_minutes: int = Field(gt=0)
     schedule: TimeWindow
-    source: Literal["synthetic fixture"] = "synthetic fixture"
+    source: str | None = None
 
     @model_validator(mode="after")
     def duration_matches(self) -> Self:
