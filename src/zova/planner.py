@@ -191,6 +191,35 @@ class ValidateActivities:
 
         return True
 
+
+    def non_overlapping_subset(self, activities: list[Activity]) -> list[Activity]:
+        if not activities:
+            return []
+        activities.sort(key=lambda x: x.schedule.start)
+        
+        res = [activities[0]]
+
+        prev_end = activities[0].schedule.end
+
+        for i in range(1, len(activities)):
+
+            curr_activity = activities[i]
+            curr_begin = activities[i].schedule.start
+            curr_end = activities[i].schedule.end
+
+            if prev_end >= curr_begin:
+                if curr_end < prev_end:
+                    res[-1] = curr_activity
+                    prev_end = curr_end
+            else:
+                res.append(curr_activity)
+                prev_end = curr_end
+
+        return res
+                
+
+            
+
     def _backtrack(self, 
     i: int,
     activities: list[Activity],
@@ -212,6 +241,3 @@ class ValidateActivities:
         path.pop()
 
         self._backtrack(i+1, activities, path, budget, curr_sum)
-
-            
-        

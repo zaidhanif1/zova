@@ -253,6 +253,18 @@ def make_traveler_profile(budget: str) -> TravelerProfile:
     )
 
 
+def test_non_overlapping_subset():
+    activities = [
+        make_activity("C", "10", start_hour=11, end_hour=13),
+        make_activity("B", "10", start_hour=9, end_hour=11),
+        make_activity("A", "10", start_hour=8, end_hour=10),
+    ]
+
+    subset = ValidateActivities().non_overlapping_subset(activities)
+
+    assert [activity.id for activity in subset] == ["A", "C"]
+
+
 def test_backtrack_function():
 
 
