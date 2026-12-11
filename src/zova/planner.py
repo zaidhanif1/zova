@@ -168,7 +168,7 @@ def build_itinerary(profile: TravelerProfile, activities: Sequence[Activity]) ->
 
 
 
-class Backtrack:
+class ValidateActivities:
 
     def __init__(self):
         self.res = []

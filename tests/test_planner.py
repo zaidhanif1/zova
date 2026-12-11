@@ -9,7 +9,7 @@ from pydantic import ValidationError
 from zova.cli import main
 from zova.fixtures import load_demo
 from zova.models import Activity, Itinerary, TimeWindow, TravelerProfile
-from zova.planner import PlanViolation, build_itinerary, overlaps, validate_plan, Backtrack
+from zova.planner import PlanViolation, build_itinerary, overlaps, validate_plan, ValidateActivities
 
 
 
@@ -236,7 +236,7 @@ def test_backtrack_function():
 
     budget = Decimal("80")
 
-    solver = Backtrack()
+    solver = ValidateActivities()
     subsets = solver.find_subsets(activities, budget)
 
     print("Number of subsets:", len(subsets))
