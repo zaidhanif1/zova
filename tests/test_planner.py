@@ -212,35 +212,75 @@ def test_invalid_profile_budget():
 def make_activity(
     id: str,
     cost: str,
-    duration_minutes: int = 60,
     start_hour: int = 9,
+    end_hour: int = 10,
 ) -> Activity:
     start = datetime(2026, 12, 7, start_hour, tzinfo=timezone.utc)
-    end = start + timedelta(minutes=duration_minutes)
+    end = datetime(2026, 12, 7, end_hour, tzinfo=timezone.utc)
     return Activity(
         id=id,
         title=f"Activity {id}",
         destination="Morgantown, WV",
         categories=("sightseeing",),
         cost=Decimal(cost),
-        duration_minutes=duration_minutes,
+        duration_minutes= (end - start).seconds // 60,
         schedule=TimeWindow(start=start, end=end),
     )
 
+def make_traveler_profile(budget: str) -> TravelerProfile:
+    trip_start = datetime(2026, 12, 7, 8, tzinfo=timezone.utc)
+    trip_end = datetime(2026, 12, 7, 18, tzinfo=timezone.utc)
+
+
+    unavailable_windows = (
+        TimeWindow(
+            start=datetime(2026, 12, 7, 14, tzinfo=timezone.utc),
+            end=datetime(2026, 12, 7, 17, tzinfo=timezone.utc),
+        ),
+        TimeWindow(
+            start=datetime(2026, 12, 7, 18, tzinfo=timezone.utc),
+            end=datetime(2026, 12, 7, 20, tzinfo=timezone.utc),
+        ),
+    )
+    return TravelerProfile(
+        name="Test Traveler",
+        destination="Morgantown, WV",
+        budget=Decimal(budget),
+        currency="USD",
+        preferences=("sightseeing",),
+        trip=TimeWindow(start=trip_start, end=trip_end),
+        unavailable=unavailable_windows,
+    )
+
+
 def test_backtrack_function():
+
+
+    TravelerProfile = make_traveler_profile(budget="100")
+
+
     activities = [
-        make_activity("A", "30"),
-        make_activity("B", "40"),
-        make_activity("C", "20")
+        make_activity("A", "30", start_hour=9, end_hour=10),
+        make_activity("B", "40", start_hour=10, end_hour=11),
+        make_activity("C", "20", start_hour=11, end_hour=12),
+        make_activity("D", "60", start_hour=14, end_hour=15),
+        make_activity("F", "20", start_hour=17, end_hour=19)
     ]
+
+        
 
     budget = Decimal("80")
 
     solver = ValidateActivities()
-    subsets = solver.find_subsets(activities, budget)
+    valid_activities = [activity for activity in activities if solver.validate_activity(activity, TravelerProfile)]
+    
 
-    print("Number of subsets:", len(subsets))
-    for path in subsets:
-        print([a.id for a in path])
-        print([a.schedule for a in path])
+    subsets = solver.find_subsets(valid_activities, budget)
+
+    print("Valid activities:", [a.id for a in valid_activities])
+
+    print("Valid subsets within budget:")
+    for subset in subsets:
+        print([a.id for a in subset], "Total cost:", sum(a.cost for a in subset))
+
         

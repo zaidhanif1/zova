@@ -178,6 +178,18 @@ class ValidateActivities:
         self._backtrack(0, activities, [], budget, Decimal("0"))
         return self.res
 
+    def validate_activity(self, activity: Activity, profile: TravelerProfile) -> bool:
+
+        schedule = activity.schedule
+
+        if schedule.start < profile.trip.start or schedule.end > profile.trip.end:
+            return False
+
+        for window in profile.unavailable:
+            if overlaps(schedule, window):
+                return False
+
+        return True
 
     def _backtrack(self, 
     i: int,
